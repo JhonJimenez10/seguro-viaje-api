@@ -34,5 +34,10 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    'countries_api' => [
+        'base_uri' => env('COUNTRIES_API_BASE_URI', 'https://countries.dev'),
+        'timeout' => env('COUNTRIES_API_TIMEOUT', 5),
+        'cache_ttl' => env('COUNTRIES_API_CACHE_TTL', 60 * 60 * 12),
+    ],
 
 ];
