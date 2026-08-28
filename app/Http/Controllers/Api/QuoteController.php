@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\HireQuoteRequest;
 use App\Http\Requests\StoreQuoteRequest;
 use App\Http\Resources\QuoteResource;
+use App\Actions\Quotes\GenerateQuotePdfAction;
 use App\Models\Quote;
 use Illuminate\Http\Request;
 
@@ -41,5 +42,9 @@ class QuoteController extends Controller
         $quote = $action->handle($quote);
 
         return QuoteResource::make($quote->load('insured'));
+    }
+    public function pdf(Quote $quote, GenerateQuotePdfAction $action)
+    {
+        return $action->handle($quote)->download("cotizacion-{$quote->id}.pdf");
     }
 }

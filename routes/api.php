@@ -10,3 +10,4 @@ Route::get('/quotes', [QuoteController::class, 'index']);
 Route::post('/quotes', [QuoteController::class, 'store']);
 Route::get('/quotes/{quote}', [QuoteController::class, 'show']);
 Route::post('/quotes/{quote}/hire', [QuoteController::class, 'hire']);
+Route::get('/quotes/{quote}/pdf', [QuoteController::class, 'pdf']);
