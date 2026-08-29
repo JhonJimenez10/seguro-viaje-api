@@ -1,59 +1,130 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Seguro Viaje - API (Backend)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST para cotización y contratación de seguros de viaje, desarrollada como prueba técnica para Gestión Segura Cía. Ltda.
 
-## About Laravel
+Construida con **Laravel 12**, **MySQL** y **Pest** para testing.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Instalación
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Requisitos previos
 
-## Learning Laravel
+- PHP >= 8.2 con extensiones `pdo_mysql` y `pdo_sqlite` habilitadas
+- Composer
+- MySQL
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+### Pasos
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+# 1. Clonar el repositorio
+git clone https://github.com/JhonJimenez10/seguro-viaje-api.git
+cd seguro-viaje-api
 
-## Laravel Sponsors
+# 2. Instalar dependencias
+composer install
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+# 3. Configurar el entorno
+cp .env.example .env
+php artisan key:generate
 
-### Premium Partners
+# 4. Configurar la base de datos en .env
+DB_DATABASE=seguro_viaje
+DB_USERNAME=root
+DB_PASSWORD=tu_password
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+# 5. Crear la base de datos
+mysql -u root -p -e "CREATE DATABASE seguro_viaje CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
-## Contributing
+# 6. Ejecutar migraciones y poblar con datos de ejemplo
+php artisan migrate --seed
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# 7. Levantar el servidor
+php artisan serve
+```
 
-## Code of Conduct
+La API queda disponible en `http://127.0.0.1:8000/api`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Ejecutar los tests
 
-## Security Vulnerabilities
+```bash
+php artisan test
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+---
 
-## License
+## Arquitectura
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Se utilizó una **arquitectura en capas** con el **patrón Action** para la lógica de negocio, evitando concentrar reglas de negocio en Controllers o Models, según lo solicitado.
+
+- **Controllers**: delgados. Reciben el request ya validado, delegan a una Action, devuelven una respuesta.
+- **Form Requests**: validación de entrada (`StoreQuoteRequest`, `HireQuoteRequest`).
+- **Actions** (`app/Actions/Quotes/`): una clase por cada operación de negocio (`CreateQuoteAction`, `HireQuoteAction`, `DeleteQuoteAction`, `ListQuotesAction`, `CalculateQuoteAction`, `GenerateQuotePdfAction`). Cada una tiene una única responsabilidad y es fácil de testear de forma aislada.
+- **Services** (`app/Services/`): lógica reutilizable e integraciones externas.
+    - `PricingCalculator`: cálculo puro de tarifas (sin BD ni HTTP), la lógica de negocio más importante del sistema.
+    - `CountriesDevService`: integración con el proveedor externo de países, implementando la interfaz `CountriesApiService`.
+- **Inyección de dependencias**: se usa el Service Container de Laravel (`AppServiceProvider`) para resolver `CountriesApiService` y `PricingCalculator`. Esto aplica el **Principio de Inversión de Dependencias** (SOLID): el resto de la app depende de una interfaz, no de una implementación concreta — si el proveedor de países cambia, solo se toca un archivo.
+- **Resources**: (`QuoteResource`) dan forma consistente a las respuestas JSON.
+- **Excepciones de dominio**: `CountriesApiException`, `ActiveQuoteExistsException`, manejadas centralmente en `bootstrap/app.php` para devolver siempre JSON con el código HTTP adecuado (422, 409, 503).
+
+### Integración con proveedor de países
+
+Se migró a una v5 con API key de pago (free tier: 500 requests/mes). Para no depender de una key compartida ni introducir un costo/registro innecesario para una prueba técnica, se optó por **[countries.dev](https://countries.dev)**, una alternativa gratuita, sin API key, con datos equivalentes (nombre, código ISO, región, bandera).
+
+Gracias a que la integración está detrás de la interfaz `CountriesApiService`, este cambio de proveedor **no afectó ninguna otra capa de la aplicación** — solo se reemplazó la clase `CountriesDevService` y su binding en `AppServiceProvider`.
+
+**Manejo de errores del API externo** (`CountriesDevService`):
+
+- Timeout configurado (5s) + 2 reintentos automáticos.
+- Captura de errores de conexión y respuestas HTTP fallidas, traducidos a excepciones de dominio propias (nunca se expone el error crudo del cliente HTTP).
+- Validación de forma de la respuesta (descarta países con datos incompletos en vez de romper todo el listado).
+- **Caché de 12 horas**: los datos de países cambian con muy poca frecuencia, así que se evita golpear el API externo en cada request y la app sigue funcionando aunque el proveedor esté temporalmente caído.
+
+### Cálculo de la cotización
+
+Vive exclusivamente en `PricingCalculator` (tarifa base × días + recargo % según región). Es una clase pura, sin dependencias de infraestructura, por lo que se testea con datos de entrada/salida sin necesidad de BD ni mocks (ver `tests/Unit/PricingCalculatorTest.php`).
+
+### Decisiones de negocio relevantes
+
+- **Una cotización activa por identificación**: no se permite crear una nueva cotización si la misma identificación ya tiene una cotización en estado `quoted` (pendiente). Si existe, la API responde `409 Conflict` con los datos de la cotización activa. Sí se permite cotizar de nuevo una vez que la anterior fue `hired` (contratada) — una persona puede viajar varias veces.
+- **Eliminación de cotizaciones**: solo se pueden eliminar cotizaciones en estado `quoted`. Una vez `hired`, se considera un contrato y se conserva como registro histórico.
+- **Snapshot de datos**: la cotización guarda el nombre/región del país y los valores de la tarifa al momento de cotizar (no solo referencias), para que el histórico no cambie si el proveedor externo actualiza sus datos más adelante.
+
+---
+
+## Pruebas automatizadas
+
+15 tests con Pest, cubriendo:
+
+- Cálculo de tarifas: ejemplo del enunciado, casos sin recargo, recargo por defecto.
+- Endpoints de cotización: creación, validaciones, contratación, doble contratación, listado, eliminación, conflicto por identificación duplicada.
+- Integración con API externa: respuesta exitosa, error 500, timeout — usando `Http::fake()` para no depender del servicio real en los tests.
+
+```bash
+php artisan test
+```
+
+---
+
+## 📮 Endpoints principales
+
+| Método | Endpoint                | Descripción                                           |
+| ------ | ----------------------- | ----------------------------------------------------- |
+| GET    | `/api/countries`        | Lista de países disponibles                           |
+| GET    | `/api/quotes`           | Listado paginado, con filtros `?status=` y `?search=` |
+| POST   | `/api/quotes`           | Crear cotización                                      |
+| GET    | `/api/quotes/{id}`      | Ver detalle                                           |
+| POST   | `/api/quotes/{id}/hire` | Contratar                                             |
+| DELETE | `/api/quotes/{id}`      | Eliminar (solo si está `quoted`)                      |
+| GET    | `/api/quotes/{id}/pdf`  | Descargar PDF                                         |
+
+---
+
+## 🔮 Mejoras futuras
+
+Si el proyecto evolucionara hacia producción, se consideraría:
+
+- Autenticación (Sanctum) para proteger los endpoints de escritura.
+- Logs estructurados y monitoreo de las llamadas al API externo.
+- Job en cola para la generación de PDF si el volumen crece.
+- Un endpoint de "actualizar" cotización y modificar una cotización ya calculada introduce ambigüedad de negocio.
