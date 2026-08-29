@@ -29,4 +29,18 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], 422);
             }
         });
+        $exceptions->render(function (\App\Exceptions\ActiveQuoteExistsException $e, $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'message' => $e->getMessage(),
+                    'existing_quote' => new \App\Http\Resources\QuoteResource($e->quote),
+                ], 409);
+            }
+        });
+
+        $exceptions->render(function (\DomainException $e, $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['message' => $e->getMessage()], 409);
+            }
+        });
     })->create();

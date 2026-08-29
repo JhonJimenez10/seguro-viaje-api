@@ -43,4 +43,23 @@ class Quote extends Model
     {
         return $this->belongsTo(Insured::class);
     }
+    public function scopeStatus($query, ?string $status)
+    {
+        return $status ? $query->where('status', $status) : $query;
+    }
+
+    public function scopeSearchTerm($query, ?string $term)
+    {
+        if (! $term) {
+            return $query;
+        }
+
+        return $query->whereHas('insured', function ($q) use ($term) {
+            $like = '%'.$term.'%';
+            $q->where('first_name', 'like', $like)
+                ->orWhere('last_name', 'like', $like)
+                ->orWhere('identification_number', 'like', $like)
+                ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", [$like]);
+        });
+    }
 }

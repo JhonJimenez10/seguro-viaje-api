@@ -42,6 +42,27 @@ test('crea una cotización con el cálculo correcto y estado inicial "quoted"', 
     expect(Insured::count())->toBe(1)
         ->and(Quote::count())->toBe(1);
 });
+test('rechaza una segunda cotización activa con la misma identificación', function () {
+    fakeCountriesApi();
+
+    $this->postJson('/api/quotes', validQuotePayload())->assertCreated();
+
+    $response = $this->postJson('/api/quotes', validQuotePayload(['email' => 'otro@example.com']));
+
+    $response->assertStatus(409)
+        ->assertJsonStructure(['message', 'existing_quote']);
+});
+
+test('permite una nueva cotización si la anterior con esa identificación ya fue contratada', function () {
+    fakeCountriesApi();
+
+    $firstId = $this->postJson('/api/quotes', validQuotePayload())->json('data.id');
+    $this->postJson("/api/quotes/{$firstId}/hire")->assertOk();
+
+    $response = $this->postJson('/api/quotes', validQuotePayload(['email' => 'otro@example.com']));
+
+    $response->assertCreated();
+});
 
 test('rechaza la cotización si faltan datos requeridos', function () {
     fakeCountriesApi();
@@ -88,14 +109,17 @@ test('no permite contratar una cotización que ya fue contratada', function () {
     $this->postJson("/api/quotes/{$quoteId}/hire");
 
     $this->postJson("/api/quotes/{$quoteId}/hire")
-        ->assertServerError();
+        ->assertStatus(409);
 });
 
 test('lista las cotizaciones existentes', function () {
     fakeCountriesApi();
 
     $this->postJson('/api/quotes', validQuotePayload());
-    $this->postJson('/api/quotes', validQuotePayload(['email' => 'otro@example.com']));
+    $this->postJson('/api/quotes', validQuotePayload([
+        'identification_number' => '9999999999',
+        'email' => 'otro@example.com',
+    ]));
 
     $response = $this->getJson('/api/quotes');
 

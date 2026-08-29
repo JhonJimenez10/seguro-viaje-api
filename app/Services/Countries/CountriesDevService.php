@@ -30,9 +30,9 @@ class CountriesDevService implements CountriesApiService
                 ->timeout((int) config('services.countries_api.timeout'))
                 ->retry(2, 200)
                 ->get('/countries', [
-                    'fields' => 'name,alpha2Code,region,flag',
+                    'fields' => 'name,alpha2Code,region,subregion,flag',
                     'sort' => 'name',
-                    'limit' => 300, // hay ~250 países; nos aseguramos de traerlos todos
+                    'limit' => 300,
                 ]);
         } catch (ConnectionException $e) {
             Log::warning('Countries API: timeout o fallo de conexión', ['error' => $e->getMessage()]);
@@ -76,6 +76,7 @@ class CountriesDevService implements CountriesApiService
         $name = $country['name'] ?? null;
         $code = $country['alpha2Code'] ?? null;
         $region = $country['region'] ?? null;
+        $subregion = $country['subregion'] ?? null;
         $flag = $country['flag'] ?? null;
 
         if (! $name || ! $code || ! $region) {
@@ -85,8 +86,16 @@ class CountriesDevService implements CountriesApiService
         return [
             'name' => $name,
             'code' => $code,
-            'region' => $region,
+            'region' => $this->resolveRegion($region, $subregion),
             'flag' => $flag,
         ];
+    }
+    private function resolveRegion(string $region, ?string $subregion): string
+    {
+        if ($region !== 'Americas') {
+            return $region;
+        }
+
+        return $subregion === 'South America' ? 'South America' : 'North America';
     }
 }

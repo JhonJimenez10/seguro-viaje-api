@@ -3,22 +3,22 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Quotes\CreateQuoteAction;
+use App\Actions\Quotes\DeleteQuoteAction;
+use App\Actions\Quotes\GenerateQuotePdfAction;
 use App\Actions\Quotes\HireQuoteAction;
+use App\Actions\Quotes\ListQuotesAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\HireQuoteRequest;
 use App\Http\Requests\StoreQuoteRequest;
 use App\Http\Resources\QuoteResource;
-use App\Actions\Quotes\GenerateQuotePdfAction;
 use App\Models\Quote;
 use Illuminate\Http\Request;
 
 class QuoteController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ListQuotesAction $action)
     {
-        $quotes = Quote::with('insured')
-            ->latest()
-            ->paginate(15);
+        $quotes = $action->handle($request->only(['status', 'search']));
 
         return QuoteResource::collection($quotes);
     }
@@ -43,6 +43,13 @@ class QuoteController extends Controller
 
         return QuoteResource::make($quote->load('insured'));
     }
+    public function destroy(Quote $quote, DeleteQuoteAction $action)
+    {
+        $action->handle($quote);
+
+        return response()->json(null, 204);
+    }
+
     public function pdf(Quote $quote, GenerateQuotePdfAction $action)
     {
         return $action->handle($quote)->download("cotizacion-{$quote->id}.pdf");

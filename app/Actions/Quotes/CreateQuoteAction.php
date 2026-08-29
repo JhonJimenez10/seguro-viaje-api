@@ -3,6 +3,7 @@
 namespace App\Actions\Quotes;
 
 use App\Enums\QuoteStatus;
+use App\Exceptions\ActiveQuoteExistsException;
 use App\Models\Insured;
 use App\Models\Quote;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ class CreateQuoteAction
 
     public function handle(array $data): Quote
     {
+        $this->ensureNoActiveQuoteExists($data['identification_number']);
+
         $result = $this->calculateQuote->handle(
             countryCode: $data['destination_country_code'],
             departureDate: \Carbon\Carbon::parse($data['departure_date']),
@@ -46,5 +49,17 @@ class CreateQuoteAction
                 'status' => QuoteStatus::Quoted,
             ]);
         });
+    }
+    private function ensureNoActiveQuoteExists(string $identificationNumber): void
+    {
+        $existing = Quote::with('insured')
+            ->whereHas('insured', fn ($q) => $q->where('identification_number', $identificationNumber))
+            ->where('status', QuoteStatus::Quoted)
+            ->latest()
+            ->first();
+
+        if ($existing) {
+            throw new ActiveQuoteExistsException($existing);
+        }
     }
 }
